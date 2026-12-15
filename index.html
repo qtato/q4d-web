@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f17">
+<title>Q4D — 4D Gaussian Splatting Studio</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="manifest" href="/manifest.json">
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #131a26; --panel-2: #192233; --border: #263248;
+    --text: #e6edf7; --muted: #8b9bb4; --accent: #3b82f6; --accent-hover: #2563eb;
+    --green: #10b981; --amber: #f59e0b; --red: #ef4444; --purple: #8b5cf6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand span { color: var(--accent); }
+  .status-pills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .pill { padding: 4px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+  .pill.ok { border-color: rgba(16,185,129,.4); color: #6ee7b7; }
+  .layout { display: grid; grid-template-columns: 1fr 340px; gap: 18px; max-width: 1400px; margin: 18px auto; padding: 0 20px; }
+  @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: #f1f5f9; }
+  .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .mode-btn {
+    padding: 14px 16px; border-radius: 12px; border: 2px solid var(--border);
+    background: var(--panel); color: var(--muted); cursor: pointer; text-align: left; transition: .15s;
+  }
+  .mode-btn.active-4d { border-color: var(--accent); background: rgba(59,130,246,.12); color: var(--text); }
+  .mode-btn.active-3d { border-color: var(--purple); background: rgba(139,92,246,.12); color: var(--text); }
+  .mode-title { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer; font-weight: 500; }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .dropzone { border: 2px dashed var(--border); border-radius: 12px; padding: 28px 20px; text-align: center; background: rgba(25,34,51,.5); cursor: pointer; transition: .15s; }
+  .dropzone.dragover { border-color: var(--accent); background: rgba(59,130,246,.12); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 12px; }
+  .chip .tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+  .tag-vid { background: rgba(59,130,246,.25); color: #93c5fd; }
+  .chip .x { cursor: pointer; color: var(--muted); font-weight: 700; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 720px) { .grid-2, .grid-4, .mode-switch { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; }
+  button { padding: 9px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 13px; background: var(--accent); color: #fff; }
+  button:hover { background: var(--accent-hover); }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button.success { background: var(--green); }
+  button.danger { background: var(--red); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .progress-bar { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin: 10px 0; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); width: 0%; transition: width .3s; }
+  .stepper { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin: 12px 0; }
+  .step { padding: 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); font-size: 11px; text-align: center; }
+  .step.running { border-color: var(--accent); color: #93c5fd; }
+  .step.done { border-color: var(--green); color: #6ee7b7; }
+  .step.skipped { opacity: .6; }
+  .step.failed { border-color: var(--red); color: #fca5a5; }
+  .logs { background: #070a10; border: 1px solid var(--border); border-radius: 8px; padding: 10px; height: 220px; overflow-y: auto; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #cbd5e1; white-space: pre-wrap; }
+  .job-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; cursor: pointer; }
+  .job-item.active { border-color: var(--accent); }
+  .muted { color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" style="display:flex;align-items:center;gap:10px;">
+    <img src="/icon-192.png" alt="SA Logo" style="height:32px;width:32px;border-radius:7px;object-fit:contain;">
+    <span>Q<span style="color:var(--accent);">4D</span></span>
+    <span class="muted" style="font-weight:500;font-size:12px;">4DGS Studio</span>
+  </div>
+  <div class="status-pills">
+    <span id="gpuPill" class="pill">GPU: checking...</span>
+    <span id="colmapPill" class="pill">COLMAP: ...</span>
+    <span id="trainerPill" class="pill">Trainer: ...</span>
+    <span id="sogstPill" class="pill">Web 4D: ...</span>
+    <a href="/sogst-viewer/" target="_blank" style="text-decoration:none;"><button type="button" class="secondary" style="padding:4px 10px;font-size:12px;">Web 4D Player</button></a>
+    <label class="pill" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;">
+      <input type="checkbox" id="watchToggle" checked style="width:auto;"> Auto-Watch Drop Folder
+    </label>
+  </div>
+</header>
+
+<div id="hostedBar" style="display:none;background:var(--panel-2);border-bottom:1px solid var(--border);padding:10px 24px;">
+  <div class="row" style="max-width:1400px;margin:0 auto;justify-content:space-between;">
+    <div class="row">
+      <span id="engineStatusPill" class="pill">PC Engine: Checking...</span>
+      <input type="text" id="engineUrlInput" placeholder="http://127.0.0.1:7860" style="width:230px;padding:5px 10px;font-size:12px;">
+      <button id="btnConnectEngine" class="secondary" style="padding:5px 12px;font-size:12px;">Connect</button>
+    </div>
+    <div class="row">
+      <span class="muted">Local .sogst / .ply files play directly in your browser even when PC Engine is offline.</span>
+      <a href="/sogst-viewer/" target="_blank" style="text-decoration:none;"><button type="button" class="success" style="padding:5px 12px;font-size:12px;">Open Standalone 4D Viewer (.sogst / .ply)</button></a>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <div>
+    <!-- Input Card -->
+    <div class="card">
+      <h2>1. Provide Footage or Record Cameras</h2>
+      <div class="tabs">
+        <div class="tab active" data-tab="drop">Drag &amp; Drop Footage</div>
+        <div class="tab" data-tab="local">Existing Folder</div>
+        <div class="tab" data-tab="record">Record from Cameras</div>
+      </div>
+
+      <!-- Tab 1: Drag & Drop -->
+      <div id="tab-drop">
+        <div id="dropzone" class="dropzone">
+          <div style="font-size:15px;font-weight:600;margin-bottom:6px;">Drag &amp; Drop 2+ synchronized camera videos (.mp4, .mov, .mkv, .avi)</div>
+          <div class="muted">Drop multiple times to combine cameras. Or drop a folder into <code>D:\DIQIN\3DGS\Drop_Footage_Here\</code></div>
+          <input type="file" id="fileInput" multiple accept=".mp4,.mov,.mkv,.avi,.m4v" style="display:none;">
+        </div>
+        <div id="fileChips" class="chips"></div>
+        <div class="row" style="margin-top:12px;">
+          <input type="text" id="uploadName" placeholder="Take Name (e.g. Studio_Room_3D)" value="Studio_Take" style="max-width:260px;">
+          <button id="btnStartUpload" disabled>Upload &amp; Start Auto-Pipeline</button>
+          <button id="btnClearFiles" class="secondary" style="display:none;">Clear Files</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Existing Folder -->
+      <div id="tab-local" style="display:none;">
+        <div class="row">
+          <select id="localSelect" style="flex:1;"></select>
+          <button id="btnProbe" class="secondary">Inspect</button>
+          <button id="btnStartLocal">Start Auto-Pipeline</button>
+        </div>
+        <div style="margin-top:8px;">
+          <input type="text" id="customFolderPath" placeholder="Or paste any folder path, e.g. D:\DIQIN\BNB\DHAS DRB-HICOM\Footages">
+        </div>
+        <div id="probeInfo" class="muted" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Tab 3: Record from Cameras -->
+      <div id="tab-record" style="display:none;">
+        <div class="grid-2">
+          <div>
+            <label>Recording Rig</label>
+            <select id="recordMode">
+              <option value="rpi_record">9-Cam Raspberry Pi 5 + Pico H Genlock</option>
+              <option value="usb_record">Plugged-in USB Cameras (DirectShow)</option>
+            </select>
+          </div>
+          <div>
+            <label>Take Name</label>
+            <input type="text" id="recordName" value="Live_Take_01">
+          </div>
+        </div>
+        <div id="rpiOpts" class="grid-4" style="margin-top:10px;">
+          <div><label>Pico COM Port</label><input type="text" id="picoPort" value="COM3"></div>
+          <div><label>IP Prefix</label><input type="text" id="ipPrefix" value="192.168.1."></div>
+          <div><label>Start Octet</label><input type="number" id="startOctet" value="101"></div>
+          <div><label>Shutter (us)</label><input type="number" id="shutterUs" value="5000"></div>
+        </div>
+        <div id="usbOpts" style="display:none;margin-top:10px;">
+          <button id="btnScanUsb" class="secondary">Scan USB Cameras</button>
+          <span id="usbList" class="muted" style="margin-left:10px;"></span>
+        </div>
+        <div style="margin-top:12px;">
+          <button id="btnRecordStart">Record &amp; Auto-Process</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Presets Card -->
+    <div class="card">
+      <h2>2. Presets (Auto-Configured for RTX 3060 12GB)</h2>
+      <!-- 4DGS Presets -->
+      <div id="presets4d" class="grid-4">
+        <div>
+          <label>Camera Rig</label>
+          <select id="rigPreset">
+            <option value="rx0">Sony RX0 II (15ms RS)</option>
+            <option value="gopro">GoPro HERO13 (15ms RS)</option>
+            <option value="rpi">RPi 5 Global Shutter (Genlock)</option>
+          </select>
+        </div>
+        <div>
+          <label>Quality</label>
+          <select id="qualityPreset">
+            <option value="5000">Quick Preview (5k steps)</option>
+            <option value="15000" selected>Standard (15k steps)</option>
+            <option value="30000">Production (30k steps)</option>
+          </select>
+        </div>
+        <div>
+          <label>Clip Length</label>
+          <select id="clipFrames">
+            <option value="0" selected>Full Footage (All Frames)</option>
+            <option value="60">60 frames (1s @ 60fps)</option>
+            <option value="120">120 frames (2s @ 60fps)</option>
+            <option value="300">300 frames (5s @ 60fps)</option>
+            <option value="600">600 frames (10s @ 60fps)</option>
+          </select>
+        </div>
+        <div>
+          <label>Masking</label>
+          <select id="maskMode">
+            <option value="none">None (Full Scene)</option>
+            <option value="bgmv2">Background Matting V2 (needs background/)</option>
+            <option value="qinporoto">QinpoRoto Folder</option>
+          </select>
+        </div>
+      </div>
+      <div id="qinpoRow" style="display:none;margin-top:10px;">
+        <label>QinpoRoto Output Folder</label>
+        <input type="text" id="qinpoDir" placeholder="e.g. D:\DIQIN\3DGS\Data\qinpo_out">
+      </div>
+    </div>
+
+    <!-- Progress & Outcome Card -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <h2 id="activeTitle" style="margin:0;">3. Live Progress &amp; Outcome</h2>
+        <div class="row">
+          <button id="btnResume" class="success" style="display:none;padding:5px 12px;">Resume / Retry Job</button>
+          <button id="btnCancel" class="danger" style="display:none;padding:5px 12px;">Cancel Job</button>
+        </div>
+      </div>
+      <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="row" style="justify-content:space-between;font-size:12px;">
+        <span id="progressText" class="muted">No job selected.</span>
+        <span id="progressPct" class="muted">0%</span>
+      </div>
+
+      <div id="stepper" class="stepper"></div>
+
+      <div class="row" style="margin:12px 0;">
+        <button id="btnViewer" class="success" disabled>Launch 4D Viewer</button>
+        <button id="btnSogst" class="success" disabled>Web 4D Player (.sogst)</button>
+        <button id="btnNpz" class="secondary" disabled>Preview Point Cloud (NPZ)</button>
+        <button id="btnFolder" class="secondary" disabled>Open Output Folder</button>
+        <a id="supersplatLink" href="https://cmlapps.com/trigs-editor/" target="_blank" style="text-decoration:none;">
+          <button type="button" class="secondary">Open SuperSplat Editor</button>
+        </a>
+      </div>
+
+      <div id="logs" class="logs">Ready. Drop 2+ synchronized camera videos or select an existing folder above.</div>
+    </div>
+  </div>
+
+  <!-- Sidebar: Job History -->
+  <div>
+    <div class="card">
+      <h2>Job History</h2>
+      <div id="jobList" class="muted">No jobs yet.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+const DEFAULT_ENGINE_URL = 'http://127.0.0.1:7860';
+let engineUrl = isLocalHost ? '' : (localStorage.getItem('q4d_engine_url') || DEFAULT_ENGINE_URL).replace(/\/+$/, '');
+let engineConnected = isLocalHost;
+const apiUrl = (path) => (engineUrl ? engineUrl + path : path);
+
+if (!isLocalHost) {
+  $('hostedBar').style.display = 'block';
+  $('engineUrlInput').value = engineUrl;
+  $('btnConnectEngine').onclick = () => {
+    const val = ($('engineUrlInput').value.trim() || DEFAULT_ENGINE_URL).replace(/\/+$/, '');
+    engineUrl = val;
+    localStorage.setItem('q4d_engine_url', val);
+    $('engineStatusPill').textContent = 'PC Engine: Checking...';
+    $('engineStatusPill').className = 'pill';
+    refreshHealth();
+    loadLocalFolders();
+    refreshJobs();
+  };
+}
+
+let selectedFiles = [];
+let activeJobId = null;
+let usbIndices = [0, 1];
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    ['drop', 'local', 'record'].forEach(k => $('tab-' + k).style.display = (t.dataset.tab === k) ? 'block' : 'none');
+  };
+});
+
+$('recordMode').onchange = () => {
+  const isRpi = $('recordMode').value === 'rpi_record';
+  $('rpiOpts').style.display = isRpi ? 'grid' : 'none';
+  $('usbOpts').style.display = isRpi ? 'none' : 'block';
+};
+
+$('maskMode').onchange = () => {
+  $('qinpoRow').style.display = ($('maskMode').value === 'qinporoto') ? 'block' : 'none';
+};
+
+function getConfig() {
+  const rig = $('rigPreset').value;
+  return {
+    genlock: rig === 'rpi',
+    rs_readout_ms: rig === 'rpi' ? 0.0 : 15.0,
+    n_steps: parseInt($('qualityPreset').value, 10),
+    num_frames: parseInt($('clipFrames').value, 10),
+    mask_mode: $('maskMode').value,
+    qinporoto_dir: $('qinpoDir').value.trim(),
+  };
+}
+
+// Drag & Drop (appends across multiple drops)
+const dz = $('dropzone');
+dz.onclick = () => $('fileInput').click();
+dz.ondragover = e => { e.preventDefault(); dz.classList.add('dragover'); };
+dz.ondragleave = () => dz.classList.remove('dragover');
+dz.ondrop = e => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  addFiles(Array.from(e.dataTransfer.files));
+};
+$('fileInput').onchange = e => { addFiles(Array.from(e.target.files)); $('fileInput').value = ''; };
+
+function addFiles(files) {
+  const valid = files.filter(f => /\.(mp4|mov|mkv|avi|m4v)$/i.test(f.name));
+  const seen = new Set(selectedFiles.map(f => f.name + ':' + f.size));
+  valid.forEach(f => { if (!seen.has(f.name + ':' + f.size)) selectedFiles.push(f); });
+  renderFileChips();
+}
+
+function renderFileChips() {
+  const box = $('fileChips');
+  box.innerHTML = '';
+  selectedFiles.forEach((f, idx) => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = `<span class="tag tag-vid">VIDEO</span><span>${f.name}</span><span class="x" title="Remove">×</span>`;
+    chip.querySelector('.x').onclick = () => { selectedFiles.splice(idx, 1); renderFileChips(); };
+    box.appendChild(chip);
+  });
+  $('btnStartUpload').disabled = selectedFiles.length < 2;
+  $('btnClearFiles').style.display = selectedFiles.length ? 'inline-block' : 'none';
+}
+$('btnClearFiles').onclick = () => { selectedFiles = []; renderFileChips(); };
+
+$('btnStartUpload').onclick = async () => {
+  $('btnStartUpload').disabled = true;
+  const name = $('uploadName').value.trim() || 'Studio_Take';
+  const res = await fetch(apiUrl('/api/jobs/create-upload'), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ name, config: getConfig() })
+  });
+  const { job_id } = await res.json();
+  activeJobId = job_id;
+  for (let i = 0; i < selectedFiles.length; i++) {
+    const f = selectedFiles[i];
+    $('progressText').textContent = `Uploading ${i + 1}/${selectedFiles.length}: ${f.name}...`;
+    await fetch(apiUrl(`/api/jobs/${job_id}/upload?filename=${encodeURIComponent(f.name)}`), { method: 'PUT', body: f });
+  }
+  await fetch(apiUrl(`/api/jobs/${job_id}/start`), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ config: getConfig() })
+  });
+  selectedFiles = [];
+  renderFileChips();
+  refreshJobs();
+};
+
+async function loadLocalFolders() {
+  try {
+    const res = await fetch(apiUrl('/api/local-folders'));
+    const data = await res.json();
+    const sel = $('localSelect');
+    sel.innerHTML = '';
+    data.folders.forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.path;
+      const parts = [];
+      if (f.n_videos) parts.push(`${f.n_videos} vid`);
+      if (f.has_images) parts.push(`images/ (${f.n_image_cameras || '?'} cams)`);
+      opt.textContent = `${f.name} (${parts.join(', ')})`;
+      sel.appendChild(opt);
+    });
+    if (sel.value && !$('customFolderPath').value) $('customFolderPath').value = sel.value;
+  } catch {}
+}
+$('localSelect').onchange = () => { $('customFolderPath').value = $('localSelect').value; };
+
+function getTargetFolderPath() {
+  return $('customFolderPath').value.trim() || $('localSelect').value;
+}
+
+$('btnProbe').onclick = async () => {
+  const path = getTargetFolderPath();
+  if (!path) return;
+  $('probeInfo').textContent = 'Inspecting...';
+  const res = await fetch(apiUrl('/api/probe-folder'), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ path })
+  });
+  const d = await res.json();
+  if (d.error) { $('probeInfo').textContent = d.error; return; }
+  const resTxt = d.width ? `${d.width}x${d.height} @ ` : '';
+  const tcTxt = d.has_timecodes ? `Timecode Sync: ${d.shared_start_timecode}` : 'No Timecodes (frame-0 fallback)';
+  const cached = [d.has_images && 'images/', d.has_reference && 'COLMAP', d.has_npz && 'NPZ', d.has_ckpt && 'CKPT'].filter(Boolean);
+  $('probeInfo').textContent = `${d.n_cameras} cams | ${resTxt}${d.nominal_fps || 60} fps | ${d.n_frames_available || 0} shared frames | ${tcTxt}${cached.length ? ' | Cached: ' + cached.join(', ') : ''}`;
+};
+
+$('btnStartLocal').onclick = async () => {
+  const path = getTargetFolderPath();
+  if (!path) return;
+  const res = await fetch(apiUrl('/api/jobs/start-local'), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ path, config: getConfig() })
+  });
+  const d = await res.json();
+  if (!res.ok || d.error) { $('probeInfo').textContent = d.error || 'Failed to start job.'; return; }
+  if (d.job_id) { activeJobId = d.job_id; refreshJobs(); }
+};
+
+$('btnScanUsb').onclick = async () => {
+  $('usbList').textContent = 'Scanning...';
+  const res = await fetch(apiUrl('/api/cameras/usb'));
+  const d = await res.json();
+  usbIndices = d.cameras.map(c => c.index);
+  $('usbList').textContent = d.cameras.length
+    ? `Found ${d.cameras.length} USB cam(s): ${d.cameras.map(c => '#' + c.index + ' (' + c.width + 'x' + c.height + ')').join(', ')}`
+    : 'No USB cameras detected.';
+};
+
+$('btnRecordStart').onclick = async () => {
+  const mode = $('recordMode').value;
+  const cfg = getConfig();
+  cfg.pico_port = $('picoPort').value;
+  cfg.ip_prefix = $('ipPrefix').value;
+  cfg.start_octet = parseInt($('startOctet').value, 10);
+  cfg.shutter_us = parseInt($('shutterUs').value, 10);
+  cfg.usb_indices = usbIndices;
+  const res = await fetch(apiUrl('/api/jobs/record-and-process'), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ mode, name: $('recordName').value, config: cfg })
+  });
+  const d = await res.json();
+  if (d.job_id) { activeJobId = d.job_id; refreshJobs(); }
+};
+
+$('watchToggle').onchange = async () => {
+  await fetch(apiUrl('/api/settings/watch-folder'), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ enabled: $('watchToggle').checked })
+  });
+};
+
+$('btnCancel').onclick = async () => { if (activeJobId) await fetch(apiUrl(`/api/jobs/${activeJobId}/cancel`), { method: 'POST' }); };
+$('btnResume').onclick = async () => {
+  if (activeJobId) {
+    await fetch(apiUrl(`/api/jobs/${activeJobId}/resume`), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ config: getConfig() }),
+    });
+    refreshJobs();
+  }
+};
+$('btnViewer').onclick = async () => {
+  if (!activeJobId) return;
+  const job = await (await fetch(apiUrl(`/api/jobs/${activeJobId}`))).json();
+  const watch = job.status === 'running' && job.outcomes.snapshots_ready;
+  const res = await fetch(apiUrl(`/api/jobs/${activeJobId}/open-viewer`), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ watch })
+  });
+  const d = await res.json();
+  if (!res.ok || d.error) { alert(d.error || 'Viewer not ready yet.'); return; }
+  if (d.url) window.open(d.url, '_blank');
+};
+$('btnNpz').onclick = async () => {
+  if (!activeJobId) return;
+  const res = await fetch(apiUrl(`/api/jobs/${activeJobId}/open-npz`), { method: 'POST' });
+  const d = await res.json();
+  if (!res.ok || d.error) { alert(d.error || 'NPZ viewer not ready yet.'); return; }
+  if (d.url) window.open(d.url, '_blank');
+};
+$('btnSogst').onclick = async () => {
+  if (!activeJobId) return;
+  const job = await (await fetch(apiUrl(`/api/jobs/${activeJobId}`))).json();
+  const sogstUrl = `/sogst-viewer/?content=${encodeURIComponent(apiUrl(`/api/jobs/${activeJobId}/output.sogst`))}`;
+  if (job.outcomes && job.outcomes.sogst_ready) {
+    window.open(sogstUrl, '_blank');
+    return;
+  }
+  const btn = $('btnSogst');
+  const prev = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Baking .sogst...';
+  try {
+    const res = await fetch(apiUrl(`/api/jobs/${activeJobId}/bake-sogst`), { method: 'POST' });
+    const d = await res.json();
+    if (!res.ok || d.error) { alert(d.error || 'Failed to bake .sogst'); return; }
+    window.open(sogstUrl, '_blank');
+    refreshJobs();
+  } finally {
+    btn.textContent = prev;
+    btn.disabled = false;
+  }
+};
+$('btnFolder').onclick = async () => { if (activeJobId) await fetch(apiUrl(`/api/jobs/${activeJobId}/open-folder`), { method: 'POST' }); };
+
+async function deleteJob(id, ev) {
+  ev.stopPropagation();
+  await fetch(apiUrl(`/api/jobs/${id}`), { method: 'DELETE' });
+  if (activeJobId === id) activeJobId = null;
+  refreshJobs();
+}
+
+async function refreshHealth() {
+  try {
+    const d = await (await fetch(apiUrl('/api/health'))).json();
+    const wasDisconnected = !engineConnected;
+    engineConnected = true;
+    if (!isLocalHost) {
+      $('engineStatusPill').textContent = 'PC Engine: Connected';
+      $('engineStatusPill').className = 'pill ok';
+    }
+    $('gpuPill').textContent = d.gpu.available
+      ? `${d.gpu.name}: ${d.gpu.vram_used_mb}/${d.gpu.vram_total_mb} MB (${d.gpu.util_pct}%, ${d.gpu.temp_c}°C)`
+      : 'GPU: unavailable';
+    $('gpuPill').className = 'pill ' + (d.gpu.available ? 'ok' : '');
+    $('colmapPill').textContent = d.colmap_ok ? 'COLMAP 3.12: Ready' : 'COLMAP: Missing';
+    $('colmapPill').className = 'pill ' + (d.colmap_ok ? 'ok' : '');
+    $('trainerPill').textContent = d.trainer_ok ? 'Trainer: Ready' : 'Trainer: Missing';
+    $('trainerPill').className = 'pill ' + (d.trainer_ok ? 'ok' : '');
+    $('sogstPill').textContent = d.sogst_ok ? 'Web 4D (.sogst): Ready' : 'Web 4D: Missing';
+    $('sogstPill').className = 'pill ' + (d.sogst_ok ? 'ok' : '');
+    if (typeof d.auto_process_drop_folder === 'boolean') {
+      $('watchToggle').checked = d.auto_process_drop_folder;
+    }
+    if (wasDisconnected) {
+      loadLocalFolders();
+      refreshJobs();
+    }
+  } catch {
+    engineConnected = false;
+    if (!isLocalHost) {
+      $('engineStatusPill').textContent = 'PC Engine: Offline — Start Q4D.exe on PC (or use Web 4D Player)';
+      $('engineStatusPill').className = 'pill';
+    }
+    $('gpuPill').textContent = 'GPU: PC Engine Offline';
+    $('gpuPill').className = 'pill';
+    $('colmapPill').textContent = 'COLMAP: --';
+    $('colmapPill').className = 'pill';
+    $('trainerPill').textContent = 'Trainer: --';
+    $('trainerPill').className = 'pill';
+    $('sogstPill').textContent = 'Web 4D (.sogst): Browser Ready';
+    $('sogstPill').className = 'pill ok';
+  }
+}
+
+async function refreshJobs() {
+  try {
+    const d = await (await fetch(apiUrl('/api/jobs'))).json();
+    const list = $('jobList');
+    if (!d.jobs.length) { list.innerHTML = '<div class="muted">No jobs yet.</div>'; return; }
+    if (!activeJobId) activeJobId = d.jobs[0].id;
+    list.innerHTML = '';
+    d.jobs.forEach(j => {
+      const el = document.createElement('div');
+      el.className = 'job-item' + (j.id === activeJobId ? ' active' : '');
+      el.innerHTML = `<div><div style="font-weight:600;font-size:13px;">${j.name}</div>
+        <div class="muted">${j.status.toUpperCase()} · ${j.progress_pct}% · ${j.detail || ''}</div></div>
+        <span class="muted" style="padding:2px 6px;font-weight:700;" title="Delete job">×</span>`;
+      el.querySelector('span').onclick = ev => deleteJob(j.id, ev);
+      el.onclick = () => { activeJobId = j.id; refreshActiveJob(); refreshJobs(); };
+      list.appendChild(el);
+    });
+    refreshActiveJob();
+  } catch {}
+}
+
+async function refreshActiveJob() {
+  if (!activeJobId) return;
+  try {
+    const j = await (await fetch(apiUrl(`/api/jobs/${activeJobId}`))).json();
+    $('activeTitle').textContent = `3. ${j.name} (${j.status.toUpperCase()})`;
+    $('progressFill').style.width = j.progress_pct + '%';
+    $('progressPct').textContent = j.progress_pct + '%';
+    $('progressText').textContent = j.error ? `Error: ${j.error}` : (j.detail || j.status);
+    $('btnCancel').style.display = (j.status === 'running' || j.status === 'queued') ? 'inline-block' : 'none';
+    const canResume = j.status === 'failed' || j.status === 'cancelled' || j.status === 'completed';
+    $('btnResume').style.display = canResume ? 'inline-block' : 'none';
+    $('btnResume').textContent = j.status === 'completed' ? 'Re-Run Job' : 'Resume / Retry Job';
+
+    $('stepper').innerHTML = j.stages.map(s =>
+      `<div class="step ${s.status}"><div>${s.label}</div><div class="muted">${s.elapsed_s ? s.elapsed_s + 's' : s.status}</div></div>`
+    ).join('');
+
+    $('btnViewer').textContent = 'Launch 4D Viewer';
+    $('btnViewer').disabled = !(j.outcomes.ckpt_ready || j.outcomes.snapshots_ready);
+    $('btnSogst').disabled = !(j.outcomes.sogst_ready || j.outcomes.ckpt_ready);
+    $('btnNpz').style.display = 'inline-block';
+    $('btnNpz').disabled = !j.outcomes.npz_ready;
+    $('btnFolder').disabled = false;
+    $('supersplatLink').href = 'https://cmlapps.com/trigs-editor/';
+
+    const logsEl = $('logs');
+    const atBottom = logsEl.scrollHeight - logsEl.scrollTop <= logsEl.clientHeight + 40;
+    logsEl.textContent = (j.logs || []).join('\n') || 'Waiting for logs...';
+    if (atBottom) logsEl.scrollTop = logsEl.scrollHeight;
+  } catch {}
+}
+
+loadLocalFolders();
+refreshHealth();
+refreshJobs();
+setInterval(refreshHealth, 3000);
+setInterval(refreshJobs, 2000);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
